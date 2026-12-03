@@ -117,7 +117,8 @@ button, input { font: inherit; color: inherit; }
 
 .hits i,
 .pill i,
-.card header i {
+.card header i,
+.filter i {
   display: grid;
   place-items: center;
   flex: none;
@@ -133,7 +134,8 @@ button, input { font: inherit; color: inherit; }
 
 .hits i svg,
 .pill i svg,
-.card header i svg {
+.card header i svg,
+.filter i svg {
   width: 11px;
   height: 11px;
   display: block;
@@ -178,6 +180,8 @@ button, input { font: inherit; color: inherit; }
 
 .footprint[data-kind="bygning"][data-on="true"] { fill: rgba(9, 54, 157, 0.38); }
 
+.footprint[data-hide="true"] { display: none; }
+
 .pill {
   position: absolute;
   z-index: 2;
@@ -201,6 +205,50 @@ button, input { font: inherit; color: inherit; }
 .pill i { background: var(--dot); }
 
 .pill[data-on="true"] { background: #141414; color: #fff; }
+
+.pill[data-hide="true"] { display: none; }
+
+.filters {
+  position: fixed;
+  z-index: 6;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  background: #141414;
+  border-radius: 999px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+}
+
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filter i {
+  width: 20px;
+  height: 20px;
+  background: #3a3a3a;
+}
+
+.filter[data-on="false"] { opacity: 0.45; }
+
+.filter[data-on="true"] {
+  background: #fff;
+  color: #141414;
+}
 
 .callout {
   position: absolute;
@@ -312,14 +360,19 @@ button, input { font: inherit; color: inherit; }
   }
   .find { top: 12px; left: 12px; right: 12px; width: auto; }
   .hits { max-height: 38dvh; }
-  .pill { display: none; }
-  .pill[data-on="true"] { display: flex; }
+  .filters {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    justify-content: space-between;
+  }
+  .filter { padding: 0 8px 0 4px; font-size: 12px; }
   .callout {
     position: fixed;
     left: 8px !important;
     right: 8px;
     top: auto !important;
-    bottom: 8px;
+    bottom: 64px;
     width: auto;
     height: auto;
   }
