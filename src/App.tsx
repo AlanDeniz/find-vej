@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import plan from "./data/plan.json";
-import { PHOTO, PLACES, type Place, type Point } from "./data/campus";
+import { PHOTO, PLACES, type Kind, type Place, type Point } from "./data/campus";
 
 gsap.registerPlugin(useGSAP);
 
@@ -11,6 +11,12 @@ type Floor = { id: string; label: string; rooms: Room[] };
 type Target = { placeId: string; floorId?: string; roomId?: string };
 type Stat = { value: string; label: string };
 type Box = { swatch: string; title: string; stats?: Stat[]; note?: string };
+
+const GROUPS: { kind: Kind; label: string; icon: GlyphName; dot: string }[] = [
+  { kind: "bygning", label: "Bygninger", icon: "bygning", dot: "#09369d" },
+  { kind: "parkering", label: "Parkering", icon: "p", dot: "#1c8a46" },
+  { kind: "indgang", label: "Indgange", icon: "indgang", dot: "#09369d" },
+];
 
 const floors = (plan.floors as Floor[]).filter((floor) => floor.rooms.length > 0);
 const byId = new Map(PLACES.map((place) => [place.id, place]));
@@ -93,6 +99,11 @@ export function App() {
   const [query, setQuery] = useState("");
   const [pick, setPick] = useState<Target | null>(initial);
   const [hover, setHover] = useState<Target | null>(null);
+  const [groups, setGroups] = useState<Record<Kind, boolean>>({
+    bygning: true,
+    parkering: true,
+    indgang: true,
+  });
   const sheetRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const hitsRef = useRef<HTMLDivElement>(null);
@@ -199,6 +210,17 @@ export function App() {
     setHover(null);
     setQuery("");
     setPick(target);
+    const place = byId.get(target.placeId);
+    if (place) setGroups((current) => ({ ...current, [place.kind]: true }));
+  }
+
+  function toggleGroup(kind: Kind) {
+    setHover(null);
+    setGroups((current) => ({ ...current, [kind]: !current[kind] }));
+    setPick((current) => {
+      const place = current ? byId.get(current.placeId) : null;
+      return place?.kind === kind && groups[kind] ? null : current;
+    });
   }
 
   return (
@@ -274,6 +296,7 @@ export function App() {
                 key={place.id}
                 className="footprint"
                 data-kind={place.kind}
+                data-hide={groups[place.kind] ? "false" : "true"}
                 data-on={shown?.placeId === place.id ? "true" : "false"}
                 points={outline(place.shape)}
                 style={{ "--tint": place.tint ?? "transparent" } as React.CSSProperties}
@@ -293,6 +316,7 @@ export function App() {
                 key={place.id}
                 type="button"
                 className="pill"
+                data-hide={groups[place.kind] ? "false" : "true"}
                 data-on={active ? "true" : "false"}
                 style={{ left: `${x * 100}%`, top: `${y * 100}%`, "--dot": swatchOf(place) } as React.CSSProperties}
                 onPointerEnter={() => preview({ placeId: place.id })}
@@ -337,6 +361,21 @@ export function App() {
             </div>
           )}
         </div>
+      </div>
+      <div className="filters">
+        {GROUPS.map((group) => (
+          <button
+            key={group.kind}
+            type="button"
+            className="filter"
+            data-on={groups[group.kind] ? "true" : "false"}
+            aria-pressed={groups[group.kind]}
+            onClick={() => toggleGroup(group.kind)}
+          >
+            <i style={{ background: group.dot }}>{glyph(group.icon)}</i>
+            {group.label}
+          </button>
+        ))}
       </div>
     </div>
   );
