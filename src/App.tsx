@@ -6,8 +6,16 @@ import { PHOTO, PLACES, type Kind, type Place, type Point } from "./data/campus"
 
 gsap.registerPlugin(useGSAP);
 
-type Room = { id: string; name: string; building: string };
-type Floor = { id: string; label: string; rooms: Room[] };
+type Room = { id: string; name: string; building: string; x?: number; y?: number };
+type Floor = {
+  id: string;
+  label: string;
+  image?: string;
+  width?: number;
+  height?: number;
+  buildings?: { id: string; hull: Point[] }[];
+  rooms: Room[];
+};
 type Target = { placeId: string; floorId?: string; roomId?: string };
 type Stat = { value: string; label: string };
 type Box = { swatch: string; title: string; stats?: Stat[]; note?: string };
@@ -104,6 +112,8 @@ export function App() {
     parkering: true,
     indgang: true,
   });
+  const [collapsed, setCollapsed] = useState(false);
+  const dossierRef = useRef<HTMLElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const hitsRef = useRef<HTMLDivElement>(null);
@@ -112,6 +122,12 @@ export function App() {
   const needle = fold(query.trim());
   const shown = hover ?? pick;
   const box = shown ? describe(shown) : null;
+  const dossier = pick && byId.get(pick.placeId)?.kind === "bygning" ? pick : null;
+  const buildingFloors = dossier
+    ? floors.filter((floor) => floor.rooms.some((room) => room.building === dossier.placeId))
+    : [];
+  const activeFloor = buildingFloors.find((floor) => floor.id === dossier?.floorId) ?? buildingFloors[0];
+  const activeRoom = activeFloor?.rooms.find((room) => room.building === dossier?.placeId && room.id === dossier?.roomId);
   const anchor = shown ? center(byId.get(shown.placeId)?.shape ?? [[0.5, 0.5]]) : null;
   const above = (anchor?.[1] ?? 0) > 0.34;
 
@@ -121,11 +137,13 @@ export function App() {
   }, [needle]);
 
   const roomHits = useMemo(() => {
-    if (!needle) return [];
+    const tokens = needle.split(/\s+/).filter((token) => token && token !== "lokale" && token !== "bygning");
+    if (!tokens.length) return [];
     const found: { floor: Floor; room: Room }[] = [];
     for (const floor of floors) {
       for (const room of floor.rooms) {
-        if (fold(`${room.id} ${room.name} bygning ${room.building}`).includes(needle)) found.push({ floor, room });
+        const hay = fold(`${room.id} ${room.name} ${room.building} ${floor.label}`);
+        if (tokens.every((token) => hay.includes(token))) found.push({ floor, room });
       }
     }
     return found.slice(0, 8);
@@ -138,6 +156,17 @@ export function App() {
     if (pill) pill.scrollIntoView({ inline: "center", block: "nearest" });
     else stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
   }, [shown?.placeId, shown?.roomId]);
+
+  useEffect(() => setCollapsed(false), [dossier?.placeId, dossier?.floorId]);
+
+  useEffect(() => {
+    if (!dossier) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPick(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dossier]);
 
   useGSAP(
     () => {
@@ -183,6 +212,15 @@ export function App() {
 
   useGSAP(
     () => {
+      const node = dossierRef.current;
+      if (!node || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      gsap.fromTo(node, { y: 18 }, { y: 0, duration: 0.42, ease: "power3.out" });
+    },
+    { dependencies: [dossier?.placeId] },
+  );
+
+  useGSAP(
+    () => {
       const node = hitsRef.current;
       if (!node || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       gsap.fromTo(
@@ -212,6 +250,16 @@ export function App() {
     setPick(target);
     const place = byId.get(target.placeId);
     if (place) setGroups((current) => ({ ...current, [place.kind]: true }));
+  }
+
+  function chooseFloor(floorId: string) {
+    if (!dossier) return;
+    if (floorId === activeFloor?.id && !collapsed) {
+      setCollapsed(true);
+      return;
+    }
+    setCollapsed(false);
+    setPick({ placeId: dossier.placeId, floorId });
   }
 
   function toggleGroup(kind: Kind) {
@@ -328,7 +376,7 @@ export function App() {
               </button>
             );
           })}
-          {box && anchor && (
+          {box && anchor && (!dossier || hover) && (
             <div
               className="callout"
               data-vert={above ? "above" : "below"}
@@ -362,6 +410,76 @@ export function App() {
           )}
         </div>
       </div>
+      {dossier && activeFloor && (
+        <section className="dossier" ref={dossierRef} aria-label={`Bygning ${dossier.placeId}`}>
+          <PlanCut floor={activeFloor} building={dossier.placeId} room={activeRoom} />
+          <div className="dossier-title">
+            <h2>{activeRoom ? roomTitle(activeRoom) : `Bygning ${dossier.placeId}`}</h2>
+            <button type="button" onClick={() => setPick(null)} aria-label="Luk">
+              {mini("close")}
+            </button>
+          </div>
+          <p className="where">
+            {mini("pin")}
+            Bygning {dossier.placeId} · {addressOf(dossier.placeId)}
+          </p>
+          <p className="about">{blurb(dossier.placeId, activeFloor, activeRoom)}</p>
+          <div className="facts">
+            <div>
+              <i>{mini("layers")}</i>
+              <strong>{activeFloor.label}</strong>
+              <span>Etage</span>
+            </div>
+            <div>
+              <i>{mini("door")}</i>
+              <strong>{activeRoom ? activeRoom.id : dossier.placeId}</strong>
+              <span>{activeRoom ? "Lokale" : "Bygning"}</span>
+            </div>
+            <div>
+              <i>{mini("rooms")}</i>
+              <strong>{activeFloor.rooms.filter((room) => room.building === dossier.placeId).length}</strong>
+              <span>Lokaler</span>
+            </div>
+          </div>
+          <div className="floors">
+            {buildingFloors.map((floor) => {
+              const rooms = floor.rooms.filter((room) => room.building === dossier.placeId);
+              const open = floor.id === activeFloor.id && !collapsed;
+              return (
+                <div key={floor.id}>
+                  <button
+                    type="button"
+                    className="floor-head"
+                    aria-expanded={open}
+                    onClick={() => chooseFloor(floor.id)}
+                  >
+                    {mini("chevron")}
+                    {floor.label}
+                    <em>{rooms.length}</em>
+                  </button>
+                  <div className="fold" data-open={open ? "true" : "false"}>
+                    <div>
+                      <div className="rooms">
+                        {rooms.map((room) => (
+                          <button
+                            key={room.id}
+                            type="button"
+                            data-on={activeRoom?.id === room.id && floor.id === activeFloor.id ? "true" : "false"}
+                            onClick={() => pin({ placeId: dossier.placeId, floorId: floor.id, roomId: room.id })}
+                          >
+                            {room.name === room.id ? room.id : roomTitle(room)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="source">Plantegning, marts 2025</p>
+        </section>
+      )}
       <div className="filters">
         {GROUPS.map((group) => (
           <button
@@ -458,6 +576,121 @@ function glyph(name: GlyphName) {
         fill="currentColor"
         d="M2.4 13.5V6.1L8 2.4l5.6 3.7v7.4H2.4zm2.2-1.3h1.5V9.2H4.6v3zm3.1 0h1.6V8.1H7.7v4.1zm3.2 0H12V9.2h-1.1v3z"
       />
+    </svg>
+  );
+}
+
+function PlanCut({ floor, building, room }: { floor: Floor; building: string; room?: Room }) {
+  const view = windowFor(floor, building);
+  if (!view || !floor.image) return null;
+  const here = room?.building === building && room.x != null && room.y != null;
+  return (
+    <div className="plan-cut" style={{ aspectRatio: (view.w * (floor.width ?? 1)) / (view.h * (floor.height ?? 1)) }}>
+      <img
+        src={planSrc(floor.image)}
+        alt={`Plantegning af bygning ${building}, ${floor.label}`}
+        style={{
+          width: `${100 / view.w}%`,
+          height: `${100 / view.h}%`,
+          left: `${(-view.x / view.w) * 100}%`,
+          top: `${(-view.y / view.h) * 100}%`,
+        }}
+      />
+      {here && (
+        <span
+          className="plan-pin"
+          style={{
+            left: `${((room.x! - view.x) / view.w) * 100}%`,
+            top: `${((room.y! - view.y) / view.h) * 100}%`,
+          }}
+        >
+          {room.id}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function windowFor(floor: Floor, building: string) {
+  const hull = floor.buildings?.find((item) => item.id === building)?.hull;
+  const spots = floor.rooms.filter((room) => room.building === building && room.x != null && room.y != null);
+  const points = hull?.length ? hull : spots.map((room) => [room.x!, room.y!] as Point);
+  if (!points.length || !floor.width || !floor.height) return null;
+  let minX = 1;
+  let minY = 1;
+  let maxX = 0;
+  let maxY = 0;
+  for (const [x, y] of points) {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  }
+  const pad = 0.028;
+  const x = Math.max(0, minX - pad);
+  const y = Math.max(0, minY - pad);
+  return { x, y, w: Math.min(1, maxX + pad) - x, h: Math.min(1, maxY + pad) - y };
+}
+
+function planSrc(image: string) {
+  return `${import.meta.env.BASE_URL}${image.replace(/^\//, "")}`;
+}
+
+function addressOf(building: string) {
+  if (building === "A") return "Uddannelsesvej 20, 4600 Køge";
+  if (building === "J") return "Uddannelsesvej 22B, 4600 Køge";
+  return "Køge Handelsskole, 4600 Køge";
+}
+
+function blurb(building: string, floor: Floor, room?: Room) {
+  const place = room
+    ? room.name === room.id
+      ? `Lokale ${room.id} ligger på ${floor.label.toLowerCase()} i bygning ${building}.`
+      : `${room.name} er lokale ${room.id} på ${floor.label.toLowerCase()} i bygning ${building}.`
+    : `Bygning ${building} på ${floor.label.toLowerCase()}.`;
+  return `${place} Skolen er åben hverdage 7.45–13.30.`;
+}
+
+function mini(name: "pin" | "layers" | "door" | "rooms" | "close" | "chevron") {
+  const box = { viewBox: "0 0 16 16", "aria-hidden": true as const };
+  if (name === "pin") {
+    return (
+      <svg {...box}>
+        <path fill="currentColor" d="M8 1.4a4.1 4.1 0 0 0-4.1 4.1c0 3.1 4.1 8.1 4.1 8.1s4.1-5 4.1-8.1A4.1 4.1 0 0 0 8 1.4zm0 5.5a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8z" />
+      </svg>
+    );
+  }
+  if (name === "layers") {
+    return (
+      <svg {...box}>
+        <path fill="currentColor" d="M8 2.2 2.4 5.1 8 8l5.6-2.9L8 2.2zm-5.6 4.5L8 9.6l5.6-2.9v1.6L8 11.2 2.4 8.3V6.7zm0 3.2L8 12.8l5.6-2.9v1.6L8 14.4l-5.6-2.9V9.9z" />
+      </svg>
+    );
+  }
+  if (name === "door") {
+    return (
+      <svg {...box}>
+        <path fill="currentColor" d="M3.4 13.4V2.8h6.3c.9 0 1.6.7 1.6 1.6v8.9H3.4zm4.7-5.15a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5z" />
+      </svg>
+    );
+  }
+  if (name === "rooms") {
+    return (
+      <svg {...box}>
+        <path fill="currentColor" d="M2.2 2.2h5v5h-5v-5zm6.6 0h5v5h-5v-5zM2.2 8.8h5v5h-5v-5zm6.6 0h5v5h-5v-5z" />
+      </svg>
+    );
+  }
+  if (name === "chevron") {
+    return (
+      <svg {...box}>
+        <path fill="currentColor" d="M3.4 6.1 8 10.6l4.6-4.5-1.1-1.1L8 8.4 4.5 5z" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...box}>
+      <path fill="currentColor" d="M4.1 3.3 8 7.2l3.9-3.9 1.1 1.1L9.1 8.3l3.9 3.9-1.1 1.1L8 9.4l-3.9 3.9-1.1-1.1 3.9-3.9-3.9-3.9z" />
     </svg>
   );
 }

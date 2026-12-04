@@ -27,6 +27,11 @@ jobs:
           if [ ! -f public/campus.jpg ]; then
             base64 -d public/campus.jpg.b64 > public/campus.jpg
           fi
+          mkdir -p public/plans
+          for encoded in public/plans/*.b64; do
+            [ -f "$encoded" ] || continue
+            base64 -d "$encoded" > "${encoded%.b64}"
+          done
       - run: npm ci
       - run: npm run build -- --base=/find-vej/
       - uses: actions/upload-pages-artifact@v3
