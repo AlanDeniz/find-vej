@@ -617,5 +617,11 @@ button, input { font: inherit; color: inherit; }
   .card::after { display: none; }
 }
 
-::-webkit-scrollbar { width: 8px; }
-::-webkit-scrollbar-thumb { background: #c9c1ae; border-radius: 999px; }
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(20, 35, 63, 0.28) transparent;
+}
+
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(20, 35, 63, 0.28); border-radius: 999px; }

@@ -20,13 +20,14 @@ export type Place = {
 export const PHOTO = { src: `${import.meta.env.BASE_URL}campus.jpg`, width: 1024, height: 575 };
 
 const guest = "Gæsteparkering. Maks. 2 timer. Husk p-skiven.";
+const registered = "Parkering registreres ved nærmeste indgang via vores tablet.";
 
 export const PLACES: Place[] = [
   {
     id: "groen",
     kind: "parkering",
     title: "Parkering - Grøn zone",
-    detail: guest,
+    detail: registered,
     tint: "rgba(32, 140, 70, 0.38)",
     mark: "Parkering - Grøn zone",
     shape: [
@@ -40,7 +41,7 @@ export const PLACES: Place[] = [
     id: "blaa",
     kind: "parkering",
     title: "Parkering - Blå zone",
-    detail: guest,
+    detail: registered,
     tint: "rgba(20, 90, 190, 0.38)",
     mark: "Parkering - Blå zone",
     shape: [
@@ -56,7 +57,7 @@ export const PLACES: Place[] = [
     id: "orange",
     kind: "parkering",
     title: "Parkering - Orange zone",
-    detail: guest,
+    detail: registered,
     tint: "rgba(210, 120, 20, 0.42)",
     mark: "Parkering - Orange zone",
     shape: [

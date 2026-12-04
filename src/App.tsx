@@ -717,13 +717,10 @@ function describe(target: Target): Box | null {
   if (place.kind === "bygning") {
     return { swatch, title: place.title, note: joinDanish(floorsOf(place.id).map((floor) => floor.label)) };
   }
-  if (
-    place.id === "groen" ||
-    place.id === "blaa" ||
-    place.id === "orange" ||
-    place.id === "lad" ||
-    place.id.startsWith("gaest")
-  ) {
+  if (place.id === "groen" || place.id === "blaa" || place.id === "orange") {
+    return { swatch, title: place.title, note: place.detail.replace(/\.$/, "") };
+  }
+  if (place.id === "lad" || place.id.startsWith("gaest")) {
     return {
       swatch,
       title: place.title,
